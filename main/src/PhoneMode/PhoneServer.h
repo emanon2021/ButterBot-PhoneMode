@@ -1,0 +1,86 @@
+#ifndef BUTTERBOT_FIRMWARE_PHONESERVER_H
+#define BUTTERBOT_FIRMWARE_PHONESERVER_H
+
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <esp_http_server.h>
+
+/**
+ * Small web server for Phone Mode.
+ *
+ * Runs on its own (httpd) task. Request handlers never touch the robot directly: they only
+ * leave values in this object (latest drive command, queued action, text to say, new Wi-Fi
+ * login), and PhoneState picks them up on the state machine thread. Camera frames go the other
+ * way: PhoneState drops the newest JPEG in here and /frame.jpg hands it out.
+ */
+class PhoneServer {
+public:
+	enum class Action : uint8_t {
+		None, Joke, Fact, PassButter, Dance, Sound, Stop, Exit
+	};
+
+	explicit PhoneServer(bool setupMode);
+	~PhoneServer();
+
+	bool isRunning() const { return server != nullptr; }
+
+	// ---- Robot -> phone ----
+	/** Copies a new camera JPEG in for the phone to fetch. */
+	void putFrame(const uint8_t* jpg, size_t len);
+	/** True if the phone asked for a frame in the last few seconds (so we only use the camera when watched). */
+	bool isWatched() const;
+	void setStatusText(const std::string& text);
+
+	// ---- Phone -> robot ----
+	/** Latest joystick values in [-100, 100]. Returns false if the phone stopped sending (dead-man switch). */
+	bool getDrive(int8_t& x, int8_t& y) const;
+	Action takeAction();
+	bool takeSayText(std::string& out);
+	bool takeNewWifi(std::string& ssid, std::string& pass);
+
+	void setSetupMode(bool setup){ setupMode = setup; }
+
+private:
+	httpd_handle_t server = nullptr;
+	std::atomic<bool> setupMode;
+
+	std::mutex frameMutex;
+	uint8_t* frameBuf = nullptr;
+	size_t frameLen = 0;
+	uint32_t frameId = 0;
+	std::atomic<uint64_t> lastFrameRequestMs{ 0 };
+
+	std::atomic<int8_t> driveX{ 0 };
+	std::atomic<int8_t> driveY{ 0 };
+	std::atomic<uint64_t> lastDriveMs{ 0 };
+
+	std::atomic<uint8_t> pendingAction{ 0 };
+
+	std::mutex textMutex;
+	std::string sayText;
+	bool sayPending = false;
+	std::string newSSID;
+	std::string newPass;
+	bool wifiPending = false;
+	std::string statusText;
+
+	static constexpr size_t MaxFrameSize = 48 * 1024;
+	static constexpr uint64_t DriveTimeoutMs = 400;
+	static constexpr uint64_t WatchTimeoutMs = 3000;
+
+	static esp_err_t handleRoot(httpd_req_t* req);
+	static esp_err_t handleFrame(httpd_req_t* req);
+	static esp_err_t handleDrive(httpd_req_t* req);
+	static esp_err_t handleAction(httpd_req_t* req);
+	static esp_err_t handleSay(httpd_req_t* req);
+	static esp_err_t handleWifi(httpd_req_t* req);
+	static esp_err_t handleStatus(httpd_req_t* req);
+
+	static PhoneServer* self(httpd_req_t* req){ return static_cast<PhoneServer*>(req->user_ctx); }
+	static bool readBody(httpd_req_t* req, std::string& out, size_t maxLen);
+	static std::string formValue(const std::string& body, const char* key);
+};
+
+#endif //BUTTERBOT_FIRMWARE_PHONESERVER_H

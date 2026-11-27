@@ -1,0 +1,36 @@
+name: Build Butter Bot Phone Mode firmware
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build with ESP-IDF 5.5.3
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.3
+          target: esp32s3
+          path: '.'
+          command: |
+            idf.py build && \
+            idf.py merge-bin -o ButterBot-PhoneMode-FULL.bin && \
+            cat build/flasher_args.json && \
+            python $IDF_PATH/components/partition_table/gen_esp32part.py build/partition_table/partition-table.bin
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp build/ButterBot-Firmware.bin out/ButterBot-PhoneMode-APP.bin 2>/dev/null || cp build/*.bin out/
+          cp build/ButterBot-PhoneMode-FULL.bin out/ 2>/dev/null || true
+          cp build/flasher_args.json out/
+          ls -la out build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ButterBot-PhoneMode-firmware
+          path: out/
