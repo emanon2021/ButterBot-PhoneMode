@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,3 +37,17 @@ jobs:
         with:
           name: ButterBot-PhoneMode-firmware
           path: out/
+
+      - name: Publish as a release (permanent download link)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Phone Mode build ${{ github.run_number }}
+          make_latest: true
+          body: |
+            Download **ButterBot-PhoneMode-APP.bin** and flash it at address **0x10000**.
+            See PHONE-MODE.md for how to use Phone Mode.
+          files: |
+            out/ButterBot-PhoneMode-APP.bin
+            out/ButterBot-PhoneMode-FULL.bin
