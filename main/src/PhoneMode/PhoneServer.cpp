@@ -5,6 +5,8 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 static const char* TAG = "PhoneServer";
 
@@ -17,6 +19,7 @@ PhoneServer::PhoneServer(bool setup) : setupMode(setup){
 	if(frameBuf == nullptr){
 		ESP_LOGE(TAG, "No memory for frame buffer");
 	}
+	snapBuf = static_cast<uint8_t*>(heap_caps_malloc(MaxSnapSize, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM));
 
 	httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
 	cfg.server_port = 80;
@@ -43,6 +46,7 @@ PhoneServer::PhoneServer(bool setup) : setupMode(setup){
 		{ .uri = "/wifi",      .method = HTTP_GET,  .handler = handleWifi,   .user_ctx = this },
 		{ .uri = "/wifi",      .method = HTTP_POST, .handler = handleWifi,   .user_ctx = this },
 		{ .uri = "/status",    .method = HTTP_GET,  .handler = handleStatus, .user_ctx = this },
+		{ .uri = "/snap.jpg",  .method = HTTP_GET,  .handler = handleSnap,   .user_ctx = this },
 	};
 
 	for(const httpd_uri_t& u : uris){
@@ -60,6 +64,11 @@ PhoneServer::~PhoneServer(){
 		heap_caps_free(frameBuf);
 		frameBuf = nullptr;
 	}
+
+	if(snapBuf != nullptr){
+		heap_caps_free(snapBuf);
+		snapBuf = nullptr;
+	}
 }
 
 // ---------------- Robot side ----------------
@@ -73,6 +82,19 @@ void PhoneServer::putFrame(const uint8_t* jpg, size_t len){
 	memcpy(frameBuf, jpg, len);
 	frameLen = len;
 	frameId++;
+}
+
+void PhoneServer::putSnapshot(const uint8_t* jpg, size_t len){
+	{
+		std::lock_guard lock(frameMutex);
+		if(snapBuf != nullptr && jpg != nullptr && len > 0 && len <= MaxSnapSize){
+			memcpy(snapBuf, jpg, len);
+			snapLen = len;
+		}else{
+			snapLen = 0;
+		}
+	}
+	snapId++;
 }
 
 bool PhoneServer::isWatched() const{
@@ -292,6 +314,30 @@ esp_err_t PhoneServer::handleStatus(httpd_req_t* req){
 	httpd_resp_set_type(req, "application/json");
 	httpd_resp_set_hdr(req, "Cache-Control", "no-store");
 	return httpd_resp_send(req, json.c_str(), json.size());
+}
+
+esp_err_t PhoneServer::handleSnap(httpd_req_t* req){
+	PhoneServer* s = self(req);
+	s->lastFrameRequestMs = nowMs();
+
+	// Ask the robot thread for a sharp still, then wait for it here (video pauses meanwhile).
+	const uint32_t before = s->snapId;
+	s->snapRequested = true;
+
+	const uint64_t deadline = nowMs() + SnapWaitMs;
+	while(s->snapId == before && nowMs() < deadline){
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
+
+	std::lock_guard lock(s->frameMutex);
+	if(s->snapId == before || s->snapLen == 0 || s->snapBuf == nullptr){
+		httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Snapshot failed");
+		return ESP_FAIL;
+	}
+
+	httpd_resp_set_type(req, "image/jpeg");
+	httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+	return httpd_resp_send(req, reinterpret_cast<const char*>(s->snapBuf), s->snapLen);
 }
 
 bool PhoneServer::readBody(httpd_req_t* req, std::string& out, size_t maxLen){

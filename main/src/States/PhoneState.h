@@ -50,6 +50,7 @@ private:
 
 	void handleNetwork();
 	void handleCamera();
+	void takeSnapshot();
 	void handleDrive();
 	void handleActions();
 	void updateStatus();

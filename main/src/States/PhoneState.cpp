@@ -149,6 +149,10 @@ void PhoneState::handleNetwork(){
 }
 
 void PhoneState::handleCamera(){
+	if(server->takeSnapRequest()){
+		takeSnapshot();
+	}
+
 	if(!cameraOk || !server->isWatched()){
 		lastWatched = false;
 		return;
@@ -189,6 +193,55 @@ void PhoneState::handleCamera(){
 	}
 	if(jpg != nullptr){
 		free(jpg);
+	}
+}
+
+void PhoneState::takeSnapshot(){
+	// A sharper still photo: switch the camera to 640x480 for one picture, then back to video size.
+	Camera* cam = Application::getApp()->getDevice<Camera>();
+	if(cam == nullptr){
+		server->putSnapshot(nullptr, 0);
+		return;
+	}
+
+	stopMotors();
+	cam->releaseFrame();
+
+	const framesize_t videoRes = cam->getRes();
+	cam->setRes(FRAMESIZE_VGA);
+	if(cam->init() != ESP_OK){
+		// Sensor can't do 640x480: take the photo at video size instead, but at high quality
+		cam->setRes(videoRes);
+		cam->init();
+	}
+
+	// Let auto-exposure settle on the new size before keeping a frame
+	for(int i = 0; i < 4; i++){
+		if(cam->getFrame() != nullptr){
+			cam->releaseFrame();
+		}
+	}
+
+	uint8_t* jpg = nullptr;
+	size_t jpgLen = 0;
+	camera_fb_t* fb = cam->getFrame();
+	if(fb != nullptr && fb->buf != nullptr && fb->len > 0){
+		frame2jpg(fb, 85, &jpg, &jpgLen);
+	}
+	cam->releaseFrame();
+
+	server->putSnapshot(jpg, jpgLen);
+	if(jpg != nullptr){
+		free(jpg);
+	}
+
+	cam->setRes(videoRes);
+	cameraOk = cam->init() == ESP_OK;
+
+	if(AACAudioGenerator* aac = Application::getApp()->getService<AACAudioGenerator>()){
+		if(Audio* audio = Application::getApp()->getService<Audio>(); audio != nullptr && !audio->isPlaying()){
+			audio->play(aac, std::make_unique<FileAudioSource>("/spiffs/listen/lasers2/laser1.aac"));
+		}
 	}
 }
 

@@ -15,6 +15,7 @@ him from a phone's web browser over the trailer Wi-Fi. No app to install.
 ## On the page
 - Live camera (320x240, the stock remote only gets 128x128)
 - Joystick: drag to drive, let go to stop. If the phone stops talking to him for 0.4 s, he stops.
+- Photo: takes a sharper 640x480 still you can save to the phone (video pauses for a second)
 - Joke, Fact, Pass Butter, Dance, Beep, STOP
 - "Make him say..." box: type anything and he says it
 - Wi-Fi button to change networks, Exit to leave Phone Mode

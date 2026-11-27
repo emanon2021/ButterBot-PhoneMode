@@ -36,11 +36,14 @@ button:active{background:#3c4d5a}
 <button onclick="act('fact')">Fact</button>
 <button onclick="act('butter')">Pass Butter</button>
 <button onclick="act('dance')">Dance</button>
-<button onclick="act('sound')">Beep</button>
+<button onclick="snap()">Photo</button>
 <button class="stop" onclick="act('stop')">STOP</button>
 </div>
+<div id="snapbox" style="display:none;padding:0 12px 12px"><a id="snaplink" download="butterbot.jpg"><img id="snapimg" style="width:100%;border-radius:8px"></a>
+<div style="font-size:13px;color:#a9b8a0;padding-top:4px">Tap the photo to save it. Press and hold to share.</div></div>
 <div id="say"><input id="txt" maxlength="200" placeholder="Make him say..."><button onclick="say()">Say</button></div>
-<div class="row"><button onclick="location.href='/wifi'">Wi-Fi</button><span></span>
+<div class="row"><button onclick="location.href='/wifi'">Wi-Fi</button>
+<button onclick="act('sound')">Beep</button>
 <button class="exit" onclick="if(confirm('Turn off Phone Mode?'))act('exit')">Exit</button></div>
 <script>
 const cam=document.getElementById('cam'),st=document.getElementById('st'),warn=document.getElementById('warn'),fpsEl=document.getElementById('fps');
@@ -77,6 +80,16 @@ let busy=false;
 function send(){if(busy)return;busy=true;fetch('/drive?x='+jx+'&y='+jy).catch(()=>{}).finally(()=>{busy=false;});}
 setInterval(()=>{if(held)send();},100);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
+async function snap(){
+  st.textContent='taking photo...';
+  try{const r=await fetch('/snap.jpg?t='+Date.now(),{cache:'no-store'});
+    if(r.status!=200)throw 0;
+    const u=URL.createObjectURL(await r.blob());
+    document.getElementById('snapimg').src=u;const a=document.getElementById('snaplink');a.href=u;
+    a.download='butterbot-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg';
+    document.getElementById('snapbox').style.display='block';st.textContent='photo ready';
+  }catch(e){st.textContent='photo failed';}
+}
 loop();
 </script></body></html>)HTML";
 

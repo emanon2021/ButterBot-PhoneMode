@@ -32,6 +32,10 @@ public:
 	/** True if the phone asked for a frame in the last few seconds (so we only use the camera when watched). */
 	bool isWatched() const;
 	void setStatusText(const std::string& text);
+	/** True once when the phone asked for a snapshot (a sharper still photo). */
+	bool takeSnapRequest(){ return snapRequested.exchange(false); }
+	/** Hands over the finished snapshot (or len 0 if it failed) to the waiting phone. */
+	void putSnapshot(const uint8_t* jpg, size_t len);
 
 	// ---- Phone -> robot ----
 	/** Latest joystick values in [-100, 100]. Returns false if the phone stopped sending (dead-man switch). */
@@ -52,6 +56,11 @@ private:
 	uint32_t frameId = 0;
 	std::atomic<uint64_t> lastFrameRequestMs{ 0 };
 
+	uint8_t* snapBuf = nullptr;
+	size_t snapLen = 0;
+	std::atomic<uint32_t> snapId{ 0 };
+	std::atomic<bool> snapRequested{ false };
+
 	std::atomic<int8_t> driveX{ 0 };
 	std::atomic<int8_t> driveY{ 0 };
 	std::atomic<uint64_t> lastDriveMs{ 0 };
@@ -67,6 +76,8 @@ private:
 	std::string statusText;
 
 	static constexpr size_t MaxFrameSize = 48 * 1024;
+	static constexpr size_t MaxSnapSize = 256 * 1024;
+	static constexpr uint32_t SnapWaitMs = 6000;
 	static constexpr uint64_t DriveTimeoutMs = 400;
 	static constexpr uint64_t WatchTimeoutMs = 3000;
 
@@ -77,6 +88,7 @@ private:
 	static esp_err_t handleSay(httpd_req_t* req);
 	static esp_err_t handleWifi(httpd_req_t* req);
 	static esp_err_t handleStatus(httpd_req_t* req);
+	static esp_err_t handleSnap(httpd_req_t* req);
 
 	static PhoneServer* self(httpd_req_t* req){ return static_cast<PhoneServer*>(req->user_ctx); }
 	static bool readBody(httpd_req_t* req, std::string& out, size_t maxLen);
