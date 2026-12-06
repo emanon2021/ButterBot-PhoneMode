@@ -1,6 +1,5 @@
-# Keith: move the camera's JPEG encoder tables (~8 KB) out of the small fast internal RAM
-# and into PSRAM, so Wi-Fi (RC driving / Phone Mode) has room to start.
+# Keith: move the camera JPEG encoder tables (about 8 KB) from fast internal RAM to PSRAM
 [mapping:camera_jpge_extram]
 archive: libespressif__esp32-camera.a
-entities:
+entries:
     jpge (extram_bss)
