@@ -24,9 +24,7 @@ jobs:
           path: 'controller'
           command: |
             idf.py build && \
-            cd build && sed 's/--flash_size detect/--flash_size keep/; s/--flash-size detect/--flash-size keep/' flash_args > flash_args_keep && \
-            cat flash_args_keep && \
-            python -m esptool --chip esp32s3 merge_bin -o ButterBotRemote-FULL.bin @flash_args_keep && cd .. && \
+            python -m esptool --chip esp32s3 merge_bin -o build/ButterBotRemote-FULL.bin --flash_mode dio --flash_freq 80m --flash_size keep 0x0 build/bootloader/bootloader.bin 0x8000 build/partition_table/partition-table.bin 0x10000 build/ButterBotCtrl-Firmware.bin 0x2e5000 build/storage.bin && \
             cat build/flasher_args.json && \
             python $IDF_PATH/components/partition_table/gen_esp32part.py build/partition_table/partition-table.bin
 
