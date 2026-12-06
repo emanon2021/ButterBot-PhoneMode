@@ -1,10 +1,12 @@
 #include "Phrases.h"
 #include <vector>
 #include <mutex>
+#include <esp_attr.h>
 
-std::array<bool, static_cast<size_t>(Phrase::COUNT)> Phrases::OutputTracking = { false };
+// Keith: kept in PSRAM (EXT_RAM_BSS_ATTR) so the fast internal RAM is free for Wi-Fi
+EXT_RAM_BSS_ATTR std::array<bool, static_cast<size_t>(Phrase::COUNT)> Phrases::OutputTracking = { false };
 
-std::array<std::vector<bool>, static_cast<size_t>(Phrase::COUNT)> Phrases::ReturnedOutputs = {};
+EXT_RAM_BSS_ATTR std::array<std::vector<bool>, static_cast<size_t>(Phrase::COUNT)> Phrases::ReturnedOutputs = {};
 
 // This class is needed to avoid making Phrases::PhraseOutput public, otherwise static variables using that type cannot be constructed
 // Add any constexpr arrays of vectors of phrases in this class (just a wrapper class in this cpp, inaccessible outside)

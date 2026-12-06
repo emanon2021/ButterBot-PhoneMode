@@ -11,7 +11,7 @@ file(GLOB_RECURSE SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*/**.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/main.cpp")
 
-idf_component_register(SRCS ${SOURCES} ${LIBS} INCLUDE_DIRS "src")
+idf_component_register(SRCS ${SOURCES} ${LIBS} INCLUDE_DIRS "src" LDFRAGMENTS "extram.lf")
 
 spiffs_create_partition_image(storage ../spiffs FLASH_IN_PROJECT)
 
