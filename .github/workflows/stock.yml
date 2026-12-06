@@ -1,0 +1,42 @@
+name: Build untouched CircuitMess firmware (for comparison)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: CircuitMess/ButterBot-Firmware-Public
+          ref: master
+
+      - name: Build with ESP-IDF 5.5.3 (no changes at all)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.3
+          target: esp32s3
+          path: '.'
+          command: idf.py build
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp build/ButterBot-Firmware.bin out/ButterBot-STOCK-APP.bin
+          cp build/ButterBot-Firmware.elf out/ButterBot-STOCK.elf
+
+      - name: Publish as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: stock-${{ github.run_number }}
+          name: Untouched CircuitMess firmware ${{ github.run_number }}
+          make_latest: false
+          body: |
+            CircuitMess's own code with zero changes, for comparison. Flash **ButterBot-STOCK-APP.bin** at **0x10000**.
+          files: |
+            out/ButterBot-STOCK-APP.bin
+            out/ButterBot-STOCK.elf

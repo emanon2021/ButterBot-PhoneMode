@@ -3,6 +3,8 @@
 #include <esp_wifi.h>
 #include <esp_wifi_types_generic.h>
 #include "Log/Log.h"
+#include <esp_heap_caps.h>
+#include <cstdio>
 
 DEFINE_LOG(WiFi)
 
@@ -128,10 +130,13 @@ void WiFi::startStation() noexcept {
 
 	type = WiFiType::Station;
 
+	printf("[wifi] before netif: internal free %u, biggest %u\n", (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA), (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA));
 	createNetif();
 
+	printf("[wifi] before init: internal free %u, biggest %u\n", (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA), (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA));
 	const wifi_init_config_t cfg_wifi = WIFI_INIT_CONFIG_DEFAULT();
-	esp_wifi_init(&cfg_wifi);
+	const esp_err_t initErr = esp_wifi_init(&cfg_wifi);
+	printf("[wifi] esp_wifi_init -> %s, internal free %u, biggest %u\n", esp_err_to_name(initErr), (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA), (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA));
 
 	ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
 	ESP_ERROR_CHECK(esp_wifi_start());

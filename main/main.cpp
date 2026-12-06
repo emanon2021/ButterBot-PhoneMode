@@ -320,6 +320,12 @@ protected:
 		stateMachine->transitionTo<IdleState>();
 		ServiceLocator::LEDControlInstance->startIdle();
 
+		// Keith debug: when any memory request fails, say who asked and what is left (instead of crashing)
+		heap_caps_register_failed_alloc_callback([](size_t size, uint32_t caps, const char* func){
+			printf("[heap] FAILED request of %u bytes (caps 0x%x) from %s\n", (unsigned) size, (unsigned) caps, func ? func : "?");
+			heap_caps_print_heap_info(MALLOC_CAP_INTERNAL);
+		});
+
 		// Keith debug: print how much fast (internal) memory is left every 2 seconds, to find the pairing crash
 		static esp_timer_handle_t heapTimer = nullptr;
 		const esp_timer_create_args_t heapArgs = {
