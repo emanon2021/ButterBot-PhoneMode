@@ -1,0 +1,52 @@
+name: Build Butter Bot REMOTE (controller) firmware
+
+on:
+  push:
+    paths:
+      - 'controller/**'
+      - '.github/workflows/controller.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build controller with ESP-IDF 5.5.3
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.3
+          target: esp32s3
+          path: 'controller'
+          command: |
+            idf.py build && \
+            idf.py merge-bin -o ButterBotRemote-FULL.bin && \
+            cat build/flasher_args.json && \
+            python $IDF_PATH/components/partition_table/gen_esp32part.py build/partition_table/partition-table.bin
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp controller/build/ButterBotRemote-FULL.bin out/
+          cp controller/build/flasher_args.json out/remote-flasher_args.json
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ButterBot-Remote-firmware
+          path: out/
+
+      - name: Publish as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: remote-${{ github.run_number }}
+          name: Remote (controller) firmware ${{ github.run_number }}
+          make_latest: false
+          body: |
+            Stock CircuitMess Butter Bot REMOTE firmware (October public code, unchanged) to match the robot.
+            Flash ButterBotRemote-FULL.bin at address 0x0 (this also clears the remote's old pairing).
+          files: out/ButterBotRemote-FULL.bin

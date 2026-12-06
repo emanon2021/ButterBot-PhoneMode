@@ -2,6 +2,9 @@ name: Build Butter Bot Phone Mode firmware
 
 on:
   push:
+    paths-ignore:
+      - 'controller/**'
+      - '.github/workflows/controller.yml'
   workflow_dispatch:
 
 permissions:
