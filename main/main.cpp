@@ -64,6 +64,8 @@
 #include "Services/GasConfigureService.h"
 #include "FaceDet.h"
 #include "Util/ServiceLocator.h"
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
 
 DEFINE_LOG(Butterbot)
 
@@ -317,6 +319,22 @@ protected:
 		// Because of this, the starting state cannot be passed via constructor but has to be set later
 		stateMachine->transitionTo<IdleState>();
 		ServiceLocator::LEDControlInstance->startIdle();
+
+		// Keith debug: print how much fast (internal) memory is left every 2 seconds, to find the pairing crash
+		static esp_timer_handle_t heapTimer = nullptr;
+		const esp_timer_create_args_t heapArgs = {
+			.callback = [](void*){
+				printf("[heap] internal free %u, biggest block %u, lowest ever %u | psram free %u\n",
+					   (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+					   (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+					   (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+					   (unsigned) heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+			},
+			.name = "heaplog"
+		};
+		if(esp_timer_create(&heapArgs, &heapTimer) == ESP_OK){
+			esp_timer_start_periodic(heapTimer, 2000000);
+		}
 	}
 
 	virtual void tick(float deltaTime) noexcept override{

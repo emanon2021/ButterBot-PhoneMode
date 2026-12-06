@@ -24,7 +24,7 @@ PhoneServer::PhoneServer(bool setup) : setupMode(setup){
 	httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
 	cfg.server_port = 80;
 	cfg.ctrl_port = 32769;
-	cfg.max_open_sockets = 4;
+	cfg.max_open_sockets = 2; // LWIP_MAX_SOCKETS is 5 to save fast memory (needs open + 3)
 	cfg.max_uri_handlers = 12;
 	cfg.stack_size = 6144;
 	cfg.lru_purge_enable = true;

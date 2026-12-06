@@ -34,6 +34,7 @@ jobs:
           cp build/ButterBot-Firmware.bin out/ButterBot-PhoneMode-APP.bin 2>/dev/null || cp build/*.bin out/
           cp build/ButterBot-PhoneMode-FULL.bin out/ 2>/dev/null || true
           cp build/flasher_args.json out/
+          cp build/ButterBot-Firmware.elf out/ButterBot-PhoneMode.elf
           ls -la out build
 
       - uses: actions/upload-artifact@v4
@@ -54,3 +55,4 @@ jobs:
           files: |
             out/ButterBot-PhoneMode-APP.bin
             out/ButterBot-PhoneMode-FULL.bin
+            out/ButterBot-PhoneMode.elf
