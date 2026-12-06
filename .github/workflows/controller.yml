@@ -24,7 +24,9 @@ jobs:
           path: 'controller'
           command: |
             idf.py build && \
-            idf.py merge-bin -o ButterBotRemote-FULL.bin && \
+            cd build && sed 's/--flash_size detect/--flash_size keep/; s/--flash-size detect/--flash-size keep/' flash_args > flash_args_keep && \
+            cat flash_args_keep && \
+            python -m esptool --chip esp32s3 merge_bin -o ButterBotRemote-FULL.bin @flash_args_keep && cd .. && \
             cat build/flasher_args.json && \
             python $IDF_PATH/components/partition_table/gen_esp32part.py build/partition_table/partition-table.bin
 
