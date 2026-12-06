@@ -6,7 +6,10 @@ DEFINE_LOG(SpeechAudioGen)
 SpeechAudioGen::SpeechAudioGen(){
 	reverb.setRoomSize(0.2f); // 0 = metalan/sjajan, 1 = taman/prigusen
 	reverb.setDamping(0.8f); // duzina odjeka
-	reverb.setWet(0.05f); // Koliko reverba cujes
+	reverb.setWet(0.0f); // Keith: no echo, it smears words on the small speaker
+	// Keith: gentler compression = less distortion on the small speaker
+	compressor.setThreshold(0.3f);
+	compressor.setMakeup(1.15f);
 }
 
 void SpeechAudioGen::open(std::unique_ptr<AudioSource> resource){

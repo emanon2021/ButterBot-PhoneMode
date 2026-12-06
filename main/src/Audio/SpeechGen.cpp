@@ -27,6 +27,9 @@ SpeechGen::SpeechGen(){
 
 	feat_set(voice->features, "streaming_info", audio_streaming_info_val(asi));
 
+	// Keith: speak a little slower so the robot voice is easier to understand
+	feat_set_float(voice->features, "duration_stretch", 1.15f);
+
 	ringbuf = xRingbufferCreateWithCaps(BufferSize, RINGBUF_TYPE_BYTEBUF, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	startSem = xSemaphoreCreateBinary();
