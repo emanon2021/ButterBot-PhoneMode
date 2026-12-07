@@ -41,11 +41,13 @@ private:
 	uint64_t edgeUntilMs = 0;     // Forward driving blocked until this time (table edge seen)
 	uint64_t obstacleUntilMs = 0; // Forward driving blocked until this time (something in front)
 	uint64_t lastProxRequestMs = 0;
+	uint64_t backUpUntilMs = 0;   // Reversing away from a table edge until this time
 	int8_t lastLeft = 0;
 	int8_t lastRight = 0;
 
 	static constexpr uint64_t FrameIntervalMs = 66;  // ~15 fps target, the encoder sets the real pace
 	static constexpr uint64_t BlockHoldMs = 1500;
+	static constexpr uint64_t BackUpMs = 400;
 	static constexpr uint8_t JpegQuality = 35;
 
 	void handleNetwork();
@@ -59,6 +61,7 @@ private:
 	void speak(const std::string& text);
 	static std::string spokenIP(const std::string& ip);
 
+	void tuneSensor(int quality);
 	void onProximityChange(ProxSensor sensor, bool state);
 	void onProximityReading(ProxState front, ProxState bottom);
 	void onCommand(Ctrl::Command cmd);

@@ -56,8 +56,19 @@ PhoneState::PhoneState(BBStateMachine* sm) : State(sm){
 
 	// Bigger picture than the controller gets: 320x240 instead of 128x128.
 	if(Camera* cam = app->getDevice<Camera>()){
+		// The camera chip can make the JPEG itself - much faster than squeezing it in software,
+		// which used to stall driving for ~0.2 s every frame.
+		cam->setFormat(PIXFORMAT_JPEG);
 		cam->setRes(FRAMESIZE_QVGA);
 		cameraOk = cam->init() == ESP_OK;
+		if(cameraOk){
+			tuneSensor(12);
+		}else{
+			CMF_LOG(PhoneState, LogLevel::Warning, "Hardware JPEG init failed, using software JPEG");
+			cam->setFormat(PIXFORMAT_RGB565);
+			cam->setRes(FRAMESIZE_QVGA);
+			cameraOk = cam->init() == ESP_OK;
+		}
 		if(!cameraOk){
 			CMF_LOG(PhoneState, LogLevel::Warning, "QVGA camera init failed, falling back to 128x128");
 			cam->setRes(FRAMESIZE_128X128);
@@ -92,6 +103,7 @@ PhoneState::~PhoneState(){
 	// Put the camera back the way the rest of the firmware expects it.
 	if(Camera* cam = Application::getApp()->getDevice<Camera>()){
 		cam->releaseFrame();
+		cam->setFormat(PIXFORMAT_RGB565);
 		cam->setRes(FRAMESIZE_128X128);
 		cam->init();
 	}
@@ -186,6 +198,12 @@ void PhoneState::handleCamera(){
 		return;
 	}
 
+	if(fb->format == PIXFORMAT_JPEG){
+		server->putFrame(fb->buf, fb->len);
+		cam->releaseFrame();
+		return;
+	}
+
 	uint8_t* jpg = nullptr;
 	size_t jpgLen = 0;
 	const bool ok = frame2jpg(fb, JpegQuality, &jpg, &jpgLen);
@@ -199,6 +217,23 @@ void PhoneState::handleCamera(){
 	}
 }
 
+void PhoneState::tuneSensor(int quality){
+	sensor_t* sensor = esp_camera_sensor_get();
+	if(sensor == nullptr){
+		return;
+	}
+	// Truer, brighter colors than the stock look (it came out dim and green-tinted)
+	if(sensor->set_quality) sensor->set_quality(sensor, quality); // lower = sharper
+	if(sensor->set_whitebal) sensor->set_whitebal(sensor, 1);
+	if(sensor->set_awb_gain) sensor->set_awb_gain(sensor, 1);
+	if(sensor->set_wb_mode) sensor->set_wb_mode(sensor, 0);       // auto
+	if(sensor->set_exposure_ctrl) sensor->set_exposure_ctrl(sensor, 1);
+	if(sensor->set_gain_ctrl) sensor->set_gain_ctrl(sensor, 1);
+	if(sensor->set_brightness) sensor->set_brightness(sensor, 1);
+	if(sensor->set_saturation) sensor->set_saturation(sensor, 1);
+	if(sensor->set_lenc) sensor->set_lenc(sensor, 1);
+}
+
 void PhoneState::takeSnapshot(){
 	// A sharper still photo: switch the camera to 640x480 for one picture, then back to video size.
 	Camera* cam = Application::getApp()->getDevice<Camera>();
@@ -210,13 +245,17 @@ void PhoneState::takeSnapshot(){
 	stopMotors();
 	cam->releaseFrame();
 
+	// Photos: 1600x1200 straight from the camera chip's JPEG (was 640x480 squeezed in software).
 	const framesize_t videoRes = cam->getRes();
-	cam->setRes(FRAMESIZE_VGA);
+	cam->setRes(FRAMESIZE_UXGA);
 	if(cam->init() != ESP_OK){
-		// Sensor can't do 640x480: take the photo at video size instead, but at high quality
-		cam->setRes(videoRes);
-		cam->init();
+		cam->setRes(FRAMESIZE_VGA);
+		if(cam->init() != ESP_OK){
+			cam->setRes(videoRes);
+			cam->init();
+		}
 	}
+	tuneSensor(10);
 
 	// Let auto-exposure settle on the new size before keeping a frame
 	for(int i = 0; i < 4; i++){
@@ -228,18 +267,25 @@ void PhoneState::takeSnapshot(){
 	uint8_t* jpg = nullptr;
 	size_t jpgLen = 0;
 	camera_fb_t* fb = cam->getFrame();
+	bool ownJpg = false;
 	if(fb != nullptr && fb->buf != nullptr && fb->len > 0){
-		frame2jpg(fb, 85, &jpg, &jpgLen);
+		if(fb->format == PIXFORMAT_JPEG){
+			jpg = fb->buf;
+			jpgLen = fb->len;
+		}else{
+			ownJpg = frame2jpg(fb, 85, &jpg, &jpgLen);
+		}
 	}
-	cam->releaseFrame();
 
-	server->putSnapshot(jpg, jpgLen);
-	if(jpg != nullptr){
+	server->putSnapshot(jpg, jpgLen); // copies the picture
+	cam->releaseFrame();
+	if(ownJpg && jpg != nullptr){
 		free(jpg);
 	}
 
 	cam->setRes(videoRes);
 	cameraOk = cam->init() == ESP_OK;
+	tuneSensor(12);
 
 	if(AACAudioGenerator* aac = Application::getApp()->getService<AACAudioGenerator>()){
 		if(Audio* audio = Application::getApp()->getService<Audio>(); audio != nullptr && !audio->isPlaying()){
@@ -259,6 +305,12 @@ void PhoneState::handleDrive(){
 			stopMotors();
 			return;
 		}
+	}
+
+	// Just saw a table edge: reverse a little no matter what the phone says
+	if(now < backUpUntilMs){
+		x = 0;
+		y = -60;
 	}
 
 	// Arcade mixing: y = forward/back, x = turn
@@ -440,6 +492,7 @@ void PhoneState::onProximityChange(ProxSensor sensor, bool state){
 
 	if(sensor == ProxSensor::Bottom && !state && settings.bottomSensor != BottomSensorMode::Off){
 		edgeUntilMs = nowMs() + BlockHoldMs;
+		backUpUntilMs = nowMs() + BackUpMs; // table edge: back away on his own
 		stopMotors();
 	}else if(sensor == ProxSensor::Front && state && settings.frontSensor == FrontSensorMode::On){
 		obstacleUntilMs = nowMs() + BlockHoldMs;
@@ -454,6 +507,9 @@ void PhoneState::onProximityReading(ProxState front, ProxState bottom){
 	const SettingsStruct settings = ServiceLocator::SettingsInstance->get();
 
 	if(bottom == ProxState::Uncovered && settings.bottomSensor != BottomSensorMode::Off){
+		if(nowMs() >= edgeUntilMs){
+			backUpUntilMs = nowMs() + BackUpMs;
+		}
 		edgeUntilMs = nowMs() + BlockHoldMs;
 	}
 	if(front == ProxState::Covered && settings.frontSensor == FrontSensorMode::On){

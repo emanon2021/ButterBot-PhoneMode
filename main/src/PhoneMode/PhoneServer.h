@@ -82,7 +82,7 @@ private:
 	static esp_err_t sendSetupPage(httpd_req_t* req, PhoneServer* s);
 
 	static constexpr size_t MaxFrameSize = 48 * 1024;
-	static constexpr size_t MaxSnapSize = 256 * 1024;
+	static constexpr size_t MaxSnapSize = 400 * 1024;
 	static constexpr uint32_t SnapWaitMs = 6000;
 	static constexpr uint64_t DriveTimeoutMs = 400;
 	static constexpr uint64_t WatchTimeoutMs = 3000;
