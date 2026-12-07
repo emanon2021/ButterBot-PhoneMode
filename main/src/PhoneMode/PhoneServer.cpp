@@ -144,14 +144,64 @@ bool PhoneServer::takeNewWifi(std::string& ssid, std::string& pass){
 	return true;
 }
 
+void PhoneServer::setSetupInfo(const std::vector<std::string>& names, const std::string& message){
+	std::lock_guard lock(textMutex);
+	setupNames = names;
+	setupMessage = message;
+}
+
+static std::string htmlEscape(const std::string& in){
+	std::string out;
+	for(char c : in){
+		switch(c){
+			case '&': out += "&amp;"; break;
+			case '<': out += "&lt;"; break;
+			case '>': out += "&gt;"; break;
+			case '"': out += "&quot;"; break;
+			case '\'': out += "&#39;"; break;
+			default: out += c;
+		}
+	}
+	return out;
+}
+
 // ---------------- Web handlers (httpd task) ----------------
+
+esp_err_t PhoneServer::sendSetupPage(httpd_req_t* req, PhoneServer* s){
+	std::vector<std::string> names;
+	std::string message;
+	{
+		std::lock_guard lock(s->textMutex);
+		names = s->setupNames;
+		message = s->setupMessage;
+	}
+
+	std::string list;
+	if(!names.empty()){
+		list = "<p><b>Wi-Fi Butter Bot can see:</b></p>";
+		for(const auto& n : names){
+			list += "<button type=\"button\" class=\"net\" onclick=\"pick(this)\">" + htmlEscape(n) + "</button>";
+		}
+		list += "<p>Don't see yours? It may be 5 GHz only - Butter Bot can only use 2.4 GHz.</p>";
+	}
+
+	std::string page(PhoneSetupPage);
+	const size_t n = page.find("<!--NEARBY-->");
+	if(n != std::string::npos) page.replace(n, 13, list);
+	const size_t m = page.find("<!--MSG-->");
+	if(m != std::string::npos) page.replace(m, 10, message.empty() ? "" : "<p class=\"msg\">" + htmlEscape(message) + "</p>");
+
+	httpd_resp_set_type(req, "text/html");
+	httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+	return httpd_resp_send(req, page.c_str(), page.size());
+}
 
 esp_err_t PhoneServer::handleRoot(httpd_req_t* req){
 	PhoneServer* s = self(req);
 	httpd_resp_set_type(req, "text/html");
 	httpd_resp_set_hdr(req, "Cache-Control", "no-store");
 	if(s->setupMode){
-		return httpd_resp_send(req, PhoneSetupPage, HTTPD_RESP_USE_STRLEN);
+		return sendSetupPage(req, s);
 	}
 	return httpd_resp_send(req, PhoneControlPage, HTTPD_RESP_USE_STRLEN);
 }
@@ -267,7 +317,7 @@ esp_err_t PhoneServer::handleWifi(httpd_req_t* req){
 	httpd_resp_set_type(req, "text/html");
 
 	if(req->method == HTTP_GET){
-		return httpd_resp_send(req, PhoneSetupPage, HTTPD_RESP_USE_STRLEN);
+		return sendSetupPage(req, s);
 	}
 
 	std::string body;

@@ -105,14 +105,19 @@ input{width:100%;font-size:18px;padding:12px;border-radius:10px;border:0;backgro
 button{width:100%;margin-top:22px;font-size:18px;padding:14px;border:0;border-radius:10px;background:#97e64f;color:#101418;font-weight:bold}
 p{color:#a9b8a0;line-height:1.4}
 a{color:#97e64f}
+.net{display:block;width:100%;margin:6px 0;padding:12px;font-size:17px;text-align:left;background:#1c262e;color:#fff;border:1px solid #2e3b45;border-radius:10px;font-weight:normal}
+.msg{background:#4a1d1d;color:#ffd6d6;padding:12px;border-radius:10px}
 </style></head><body>
 <h1>Butter Bot Wi-Fi</h1>
-<p>Type the trailer Wi-Fi name and password exactly as they are (capital letters count).</p>
+<!--MSG-->
+<p>Tap your trailer Wi-Fi below (or type the name exactly - capital letters count), then type the password.</p>
+<!--NEARBY-->
 <form method="POST" action="/wifi">
-<label>Wi-Fi name</label><input name="ssid" maxlength="32" autocapitalize="off" autocorrect="off" required>
+<label>Wi-Fi name</label><input id="ssid" name="ssid" maxlength="32" autocapitalize="off" autocorrect="off" required>
 <label>Password</label><input name="pass" type="password" maxlength="64">
 <button type="submit">Save</button>
 </form>
+<script>function pick(b){document.getElementById('ssid').value=b.textContent;document.querySelector('input[name=pass]').focus();}</script>
 <p>After you save, Butter Bot joins that Wi-Fi and says his new address out loud. Switch your phone back to the same Wi-Fi and type that address into Chrome.</p>
 <p><a href="/">Back</a></p>
 </body></html>)HTML";

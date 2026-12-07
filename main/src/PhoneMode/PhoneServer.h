@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <vector>
 #include <esp_http_server.h>
 
 /**
@@ -45,6 +46,8 @@ public:
 	bool takeNewWifi(std::string& ssid, std::string& pass);
 
 	void setSetupMode(bool setup){ setupMode = setup; }
+	/** Wi-Fi names to offer as tap-to-pick buttons, and a line explaining the last failure. */
+	void setSetupInfo(const std::vector<std::string>& names, const std::string& message);
 
 private:
 	httpd_handle_t server = nullptr;
@@ -74,6 +77,9 @@ private:
 	std::string newPass;
 	bool wifiPending = false;
 	std::string statusText;
+	std::vector<std::string> setupNames;
+	std::string setupMessage;
+	static esp_err_t sendSetupPage(httpd_req_t* req, PhoneServer* s);
 
 	static constexpr size_t MaxFrameSize = 48 * 1024;
 	static constexpr size_t MaxSnapSize = 256 * 1024;

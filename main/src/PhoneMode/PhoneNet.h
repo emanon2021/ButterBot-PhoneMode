@@ -4,6 +4,8 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <mutex>
+#include <vector>
 #include <esp_event.h>
 #include <esp_netif.h>
 
@@ -42,6 +44,12 @@ public:
 
 	static constexpr const char* SetupSSID = "ButterBot-Setup";
 
+	/** Wi-Fi names Butter Bot could see when the setup hotspot opened (2.4 GHz only - that's all he can use). */
+	std::vector<std::string> getNearby();
+
+	/** Why the last join attempt failed, in plain words. Empty if there was no failed attempt. */
+	std::string getFailReason() const;
+
 private:
 	void startStation(const std::string& ssid, const std::string& pass);
 	void startSetupHotspot();
@@ -59,12 +67,18 @@ private:
 	std::atomic<bool> gotIP{ false };
 	std::atomic<uint32_t> ipAddr{ 0 };
 	std::atomic<uint32_t> disconnects{ 0 };
+	std::atomic<uint8_t> lastReason{ 0 };
+	bool triedStation = false;
+
+	std::mutex nearbyMutex;
+	std::vector<std::string> nearby;
+	void scanNearby();
 
 	uint64_t connectStartMs = 0;
 	uint32_t lastDisconnectCount = 0;
 	uint64_t lastRetryMs = 0;
 
-	static constexpr uint64_t ConnectTimeoutMs = 20000;
+	static constexpr uint64_t ConnectTimeoutMs = 45000;
 	static constexpr uint64_t RetryIntervalMs = 3000;
 	static constexpr const char* NVSNamespace = "phonemode";
 };

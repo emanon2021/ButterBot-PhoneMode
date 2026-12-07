@@ -70,6 +70,7 @@ PhoneState::PhoneState(BBStateMachine* sm) : State(sm){
 	lastNetStatus = (uint8_t) net->getStatus();
 
 	server = new PhoneServer(net->getStatus() == PhoneNet::Status::SetupHotspot);
+	server->setSetupInfo(net->getNearby(), net->getFailReason());
 
 	if(net->getStatus() == PhoneNet::Status::SetupHotspot){
 		speak("Phone mode. I need Wi-Fi. On your phone, join the Wi-Fi called Butter Bot Setup.");
@@ -144,7 +145,9 @@ void PhoneState::handleNetwork(){
 		speak("Phone mode is on. Open " + spokenIP(net->getIP()) + " in Chrome.");
 	}else if(status == PhoneNet::Status::SetupHotspot){
 		server->setSetupMode(true);
-		speak("I could not join the Wi-Fi. On your phone, join the Wi-Fi called Butter Bot Setup.");
+		const std::string why = net->getFailReason();
+		server->setSetupInfo(net->getNearby(), why);
+		speak((why.empty() ? std::string("I could not join the Wi-Fi.") : why) + " On your phone, join the Wi-Fi called Butter Bot Setup.");
 	}
 }
 
